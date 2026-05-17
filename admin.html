@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8"><title>Admin - Quiz Mariage</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-100 text-[#4a3728] min-h-screen p-6 font-sans">
+    <div id="auth" class="fixed inset-0 bg-stone-100 flex items-center justify-center z-50">
+        <div class="bg-white p-10 rounded-[2.5rem] text-center shadow-xl border border-stone-200">
+            <h2 class="text-xl mb-4 font-bold">Code Admin</h2>
+            <input type="password" id="pw" class="bg-stone-50 p-4 rounded-xl mb-4 block w-full text-center outline-none border-2 focus:border-[#86a373]">
+            <button onclick="checkPw()" class="w-full bg-[#86a373] text-white p-4 rounded-xl font-bold">Entrer</button>
+        </div>
+    </div>
+
+    <div class="max-w-xl mx-auto">
+        <div class="flex justify-between items-center mb-10">
+            <h1 class="text-2xl font-bold text-[#86a373]">🌿 Console Emily & Romain</h1>
+            <button onclick="resetTotal()" class="text-[10px] bg-white border px-3 py-1 rounded-full text-red-400 font-bold uppercase">Reset</button>
+        </div>
+
+        <div class="bg-white p-10 rounded-[2.5rem] text-center shadow-xl border border-stone-200">
+            <div id="status" class="min-h-[100px] flex flex-col justify-center text-xl italic text-stone-400 text-sm">Chargement...</div>
+            <div id="actions" class="mt-8"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const firebaseConfig = { apiKey: "AIzaSyDCnBptAG5lZ8z8KKwGc5tMxyBZoafRI6k", authDomain: "quiz-mariage-romain-emily.firebaseapp.com", databaseURL: "https://quiz-mariage-romain-emily-default-rtdb.europe-west1.firebasedatabase.app", projectId: "quiz-mariage-romain-emily", storageBucket: "quiz-mariage-romain-emily.firebasestorage.app", messagingSenderId: "359646956657", appId: "1:359646956657:web:5c820dd5da73a23ad95fd0" };
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        window.checkPw = () => { if(document.getElementById('pw').value === "1234") document.getElementById('auth').remove(); };
+        window.resetTotal = () => { if(confirm("Supprimer tous les joueurs et scores ?")) set(ref(db, '/'), { game_state: { type: 'lobby', nextIndex: 0 } }); };
+
+        onValue(ref(db), (snap) => {
+            const data = snap.val() || {};
+            const state = data.game_state || { type: 'lobby', nextIndex: 0 };
+            const status = document.getElementById('status');
+            const actions = document.getElementById('actions');
+            actions.innerHTML = "";
+
+            if(state.type === 'lobby') {
+                status.innerText = "Prêt pour la Question " + (state.nextIndex + 1);
+                const b = document.createElement('button');
+                b.className = "w-full bg-[#86a373] text-white p-6 rounded-2xl font-bold text-lg";
+                b.innerText = "LANCER LA QUESTION";
+                b.onclick = () => set(ref(db, 'game_state'), { type: 'voting', index: state.nextIndex, nextIndex: state.nextIndex, startTime: Date.now() });
+                actions.appendChild(b);
+            } else if(state.type === 'voting') {
+                const votes = Object.keys(data.responses?.[`q_${state.index}`] || {}).length;
+                status.innerHTML = `<div class="text-7xl font-bold text-[#e9c46a]">${votes}</div><div class="text-xs uppercase mt-2">Votes Reçus</div>`;
+                const b = document.createElement('button');
+                b.className = "w-full bg-red-400 text-white p-6 rounded-2xl font-bold mt-4";
+                b.innerText = "RÉVÉLER RÉPONSE";
+                b.onclick = () => set(ref(db, 'game_state/type'), 'reveal');
+                actions.appendChild(b);
+            } else if(state.type === 'reveal') {
+                status.innerText = "Réponse affichée !";
+                const b = document.createElement('button');
+                b.className = "w-full bg-[#4a3728] text-white p-6 rounded-2xl font-bold mt-4";
+                b.innerText = (state.nextIndex + 1 >= 3) ? "AFFICHER PODIUM FINAL" : "PROCHAINE QUESTION";
+                b.onclick = () => {
+                    if(state.nextIndex + 1 >= 3) set(ref(db, 'game_state/type'), 'scores');
+                    else set(ref(db, 'game_state'), { type: 'lobby', nextIndex: state.nextIndex + 1 });
+                };
+                actions.appendChild(b);
+            } else {
+                status.innerText = "Podium affiché";
+                const b = document.createElement('button');
+                b.className = "w-full bg-stone-200 p-4 rounded-xl mt-4";
+                b.innerText = "Reset total pour nouveau tour";
+                b.onclick = () => resetTotal();
+                actions.appendChild(b);
+            }
+        });
+    </script>
+</body>
+</html>
