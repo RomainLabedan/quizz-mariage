@@ -33,6 +33,8 @@
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
 
+        const TOTAL_QUESTIONS = 15;
+
         window.checkPw = () => { if(document.getElementById('pw').value === "1234") document.getElementById('auth').remove(); };
         window.resetTotal = () => { if(confirm("Supprimer tous les joueurs et scores ?")) set(ref(db, '/'), { game_state: { type: 'lobby', nextIndex: 0 } }); };
 
@@ -44,7 +46,7 @@
             actions.innerHTML = "";
 
             if(state.type === 'lobby') {
-                status.innerText = "Prêt pour la Question " + (state.nextIndex + 1);
+                status.innerText = "Prêt pour la Question " + (state.nextIndex + 1) + " / " + TOTAL_QUESTIONS;
                 const b = document.createElement('button');
                 b.className = "w-full bg-[#86a373] text-white p-6 rounded-2xl font-bold text-lg";
                 b.innerText = "LANCER LA QUESTION";
@@ -52,7 +54,7 @@
                 actions.appendChild(b);
             } else if(state.type === 'voting') {
                 const votes = Object.keys(data.responses?.[`q_${state.index}`] || {}).length;
-                status.innerHTML = `<div class="text-7xl font-bold text-[#e9c46a]">${votes}</div><div class="text-xs uppercase mt-2">Votes Reçus</div>`;
+                status.innerHTML = `<div class="text-7xl font-bold text-[#e9c46a]">${votes}</div><div class="text-xs uppercase mt-2">Votes Reçus (Q${state.index + 1})</div>`;
                 const b = document.createElement('button');
                 b.className = "w-full bg-red-400 text-white p-6 rounded-2xl font-bold mt-4";
                 b.innerText = "RÉVÉLER RÉPONSE";
@@ -62,14 +64,16 @@
                 status.innerText = "Réponse affichée !";
                 const b = document.createElement('button');
                 b.className = "w-full bg-[#4a3728] text-white p-6 rounded-2xl font-bold mt-4";
-                b.innerText = (state.nextIndex + 1 >= 3) ? "AFFICHER PODIUM FINAL" : "PROCHAINE QUESTION";
+                
+                const isLast = (state.nextIndex + 1 >= TOTAL_QUESTIONS);
+                b.innerText = isLast ? "AFFICHER PODIUM FINAL 🏆" : "PROCHAINE QUESTION";
                 b.onclick = () => {
-                    if(state.nextIndex + 1 >= 3) set(ref(db, 'game_state/type'), 'scores');
+                    if(isLast) set(ref(db, 'game_state/type'), 'scores');
                     else set(ref(db, 'game_state'), { type: 'lobby', nextIndex: state.nextIndex + 1 });
                 };
                 actions.appendChild(b);
             } else {
-                status.innerText = "Podium affiché";
+                status.innerText = "Podium final affiché 🎉";
                 const b = document.createElement('button');
                 b.className = "w-full bg-stone-200 p-4 rounded-xl mt-4";
                 b.innerText = "Reset total pour nouveau tour";

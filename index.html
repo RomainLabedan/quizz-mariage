@@ -1,55 +1,61 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Quiz Mariage 🌻</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Quicksand:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght=700&family=Quicksand:wght=400;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Quicksand', sans-serif; transition: background-color 0.5s ease; color: #4a3728; }
         .font-wedding { font-family: 'Dancing Script', cursive; }
         .team-emily { background-color: #f0f7ec; }
         .team-romain { background-color: #fcf4ec; }
-        .av-btn { transition: all 0.2s; cursor: pointer; border-radius: 12px; border: 2px solid transparent; }
+        .av-btn { transition: all 0.2s; cursor: pointer; border-radius: 16px; border: 2px solid transparent; }
         .selected-avatar { border: 3px solid #86a373 !important; background: white; transform: scale(1.1); }
-        .btn-base { transition: all 0.2s; border-radius: 1.2rem; }
+        .btn-base { transition: all 0.2s; border-radius: 1.5rem; }
     </style>
 </head>
-<body id="body-bg" class="bg-[#fdfcf0] min-h-screen flex flex-col items-center p-4">
+<body id="body-bg" class="bg-[#fdfcf0] min-h-screen w-full flex items-center justify-center p-6 sm:p-12">
 
-    <div id="app" class="w-full max-w-md mt-4">
-        <div id="screen-login" class="bg-white/95 p-8 rounded-[2.5rem] shadow-xl text-center border border-[#e9e2c4]">
-            <h1 class="text-4xl font-wedding text-[#86a373] mb-2">Emily & Romain</h1>
-            <p class="text-stone-400 italic mb-8 text-sm">Rejoignez l'aventure</p>
+    <div id="app" class="w-full max-w-xl mx-auto flex flex-col justify-center items-stretch gap-6 my-auto">
+        
+        <div class="w-full flex flex-col justify-center">
             
-            <div class="flex justify-center gap-2 mb-6 bg-stone-50 p-3 rounded-2xl">
-                <span onclick="setAvatar(this, '👰')" class="av-btn p-2 text-2xl">👰</span>
-                <span onclick="setAvatar(this, '🤵')" class="av-btn p-2 text-2xl">🤵</span>
-                <span onclick="setAvatar(this, '🥂')" class="av-btn p-2 text-2xl selected-avatar">🥂</span>
-                <span onclick="setAvatar(this, '💍')" class="av-btn p-2 text-2xl">💍</span>
-                <span onclick="setAvatar(this, '🍰')" class="av-btn p-2 text-2xl">🍰</span>
+            <div id="screen-login" class="bg-white/95 p-8 sm:p-10 rounded-[2.5rem] shadow-xl text-center border border-[#e9e2c4] w-full">
+                <h1 class="text-4xl sm:text-5xl font-wedding text-[#86a373] mb-2">Emily & Romain</h1>
+                <p class="text-stone-400 italic mb-6 text-sm sm:text-base">Rejoignez l'aventure</p>
+                
+                <div class="flex justify-center gap-3 mb-6 bg-stone-50 p-3 rounded-2xl w-full">
+                    <span onclick="setAvatar(this, '👰')" class="av-btn p-2 text-2xl sm:text-3xl">👰</span>
+                    <span onclick="setAvatar(this, '🤵')" class="av-btn p-2 text-2xl sm:text-3xl">🤵</span>
+                    <span onclick="setAvatar(this, '🥂')" class="av-btn p-2 text-2xl sm:text-3xl selected-avatar">🥂</span>
+                    <span onclick="setAvatar(this, '💍')" class="av-btn p-2 text-2xl sm:text-3xl">💍</span>
+                    <span onclick="setAvatar(this, '🍰')" class="av-btn p-2 text-2xl sm:text-3xl">🍰</span>
+                </div>
+
+                <input type="text" id="username" placeholder="Votre prénom" class="w-full border-2 border-stone-100 rounded-xl p-4 mb-6 text-center outline-none focus:border-[#86a373] text-lg font-bold bg-stone-50">
+                
+                <div class="flex flex-col gap-3 w-full">
+                    <button onclick="joinGame('Emily')" class="w-full bg-[#86a373] text-white p-4.5 btn-base font-bold text-lg shadow-md hover:brightness-105 active:scale-95">Team Emily 🌿</button>
+                    <button onclick="joinGame('Romain')" class="w-full bg-[#d4a373] text-white p-4.5 btn-base font-bold text-lg shadow-md hover:brightness-105 active:scale-95">Team Romain 🌻</button>
+                </div>
             </div>
 
-            <input type="text" id="username" placeholder="Votre prénom" class="w-full border-2 border-stone-100 rounded-xl p-4 mb-6 text-center outline-none focus:border-[#86a373] text-lg bg-stone-50">
-            
-            <div class="flex flex-col gap-3">
-                <button onclick="joinGame('Emily')" class="bg-[#86a373] text-white p-5 btn-base font-bold shadow-md hover:brightness-105 active:scale-95">Team Emily 🌿</button>
-                <button onclick="joinGame('Romain')" class="bg-[#d4a373] text-white p-5 btn-base font-bold shadow-md hover:brightness-105 active:scale-95">Team Romain 🌻</button>
+            <div id="screen-game" class="hidden animate__animated animate__fadeIn bg-white/95 p-8 sm:p-10 rounded-[2.5rem] shadow-2xl border-t-[8px] border-[#e9c46a] text-center w-full relative min-h-[320px] flex flex-col justify-center items-center">
+                <div id="player-timer" class="hidden absolute top-4 right-6 text-lg font-bold text-[#86a373] bg-[#f0f7ec] w-12 h-12 flex items-center justify-center rounded-full border border-[#86a373]">30</div>
+                <div id="game-ui" class="w-full flex flex-col justify-center items-center"></div>
             </div>
-        </div>
 
-        <div id="screen-game" class="hidden animate__animated animate__fadeIn bg-white/95 p-8 rounded-[2.5rem] shadow-2xl border-t-[8px] border-[#e9c46a] text-center min-h-[420px] flex flex-col justify-center relative">
-            <div id="player-timer" class="hidden absolute top-4 right-6 text-lg font-bold text-[#86a373] bg-[#f0f7ec] w-10 h-10 flex items-center justify-center rounded-full border border-[#86a373]">30</div>
-            <div id="game-ui"></div>
         </div>
         
-        <div id="user-footer" class="hidden mt-6 py-4 px-8 bg-[#4a3728] text-white rounded-full text-sm font-bold shadow-lg flex justify-between items-center w-full">
+        <div id="user-footer" class="hidden py-4.5 px-6 bg-[#4a3728] text-white rounded-2xl text-base font-bold shadow-lg flex justify-between items-center w-full">
             <div class="flex items-center gap-3">
-                <span id="foot-avatar" class="text-xl"></span> <span id="foot-name" class="tracking-wide"></span>
+                <span id="foot-avatar" class="text-xl sm:text-2xl"></span> <span id="foot-name" class="tracking-wide truncate max-w-[180px] sm:max-w-xs"></span>
             </div>
-            <div class="text-[#e9c46a] uppercase tracking-tighter"><span id="foot-score" class="text-lg">0</span> pts</div>
+            <div class="text-[#e9c46a] uppercase tracking-wider shrink-0"><span id="foot-score" class="text-lg sm:text-xl">0</span> pts</div>
         </div>
     </div>
 
@@ -62,9 +68,21 @@
         const db = getDatabase(app);
 
         const questions = [
-            { text: "En quelle année s'est-on rencontré ?", answer: "2014", options: ["2010", "2012", "2014", "2016"] },
-            { text: "Qui avait les meilleures réponses arbitrage ?", answer: "Emily", options: ["Emily", "Romain"] },
-            { text: "Où s'est déroulé notre 1er date ?", answer: "Banc à Gargenville", options: ["Banc à Conflans", "Banc à Gargenville", "Terrain", "Tribunes"] }
+            { text: "Qui avait les meilleurs notes aux QCM d'arbitrage ?", answers: ["Emily"], options: ["Romain", "Emily"] },
+            { text: "Qui a eu la meilleure moyenne de BAC ?", answers: ["Emily"], options: ["Romain", "Emily"] },
+            { text: "Qui a visité le plus de capitales Européennes ?", answers: ["Romain"], options: ["Romain", "Emily"] },
+            { text: "Qui est le meilleur à Mario Kart ?", answers: ["Romain"], options: ["Romain", "Emily"] },
+            { text: "Qui est le plus grand supporter du PSG ?", answers: ["Romain", "Romain "], options: ["Romain", "Romain "] },
+            { text: "Qui a le moins de mal à se lever le matin ?", answers: ["Emily"], options: ["Romain", "Emily"] },
+            { text: "Qui est le plus fan de The Voice ?", answers: ["Romain"], options: ["Romain", "Emily"] },
+            { text: "Qui aurait le plus de chance de faire The Voice ?", answers: [], options: ["Romain", "Emily"] },
+            { text: "Qui serait le meilleur à Koh Lanta ?", answers: ["Romain"], options: ["Romain", "Emily"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily est encore plus têtue que Romain"], options: ["Romain a habité dans un bar pendant ses études à Belfort", "Romain adore les potins", "Romain ne sait pas prononcer T-Shirt", "Emily est encore plus têtue que Romain"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily s'occupe du repassage à l'appart"], options: ["Emily s'occupe du repassage à l'appart", "Emily a cramé un steak la 1ère fois qu'elle a cuisiné chez Romain", "Romain peut vivre 2 mois avec une valise non vidée", "Emily a volé et revendu le téléphone de Romain pour le séduire"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Romain est plus maniaque qu'Emily"], options: ["Romain is plus maniaque qu'Emily", "Emily préfère mourir de faim que se faire à manger", "Emily se change en grimlin quand elle a faim", "Les pigeons ont passé plus de temps que nous sur notre balcon"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily a aidé un pigeon à couver son œuf sur le balcon"], options: ["Romain est un plus gros mangeur qu'Emily", "Emily a aidé un pigeon à couver son œuf sur le balcon", "Emily détestait Romain à leur rencontre", "Emily est plus susceptible que Romain"] },
+            { text: "Où nous sommes-nous embrassés pour la première fois ?", answers: ["Sur le quai du train"], options: ["Au bord d'un terrain", "Devant le lycée", "Sur le quai du train", "Sur les bords de Seine"] },
+            { text: "Nous nous sommes embrassés pour la première fois il y a :", answers: ["3621 jours"], options: ["3521 jours", "514 semaines", "3621 jours", "519 semaines"] }
         ];
 
         let selectedAvatar = '🥂';
@@ -121,10 +139,10 @@
                     if(resp[myId]) {
                         ui.innerHTML = `<div class="text-6xl mb-4 animate__animated animate__fadeIn">🌿</div><h2 class="text-xl font-bold">C'est envoyé !</h2><p class="text-stone-400 mt-2">Attendons les résultats...</p>`;
                     } else {
-                        ui.innerHTML = `<h2 class="text-2xl font-bold mb-8">${questions[state.index].text}</h2><div id="b-area" class="space-y-3"></div>`;
+                        ui.innerHTML = `<h2 class="text-xl font-bold mb-5 text-stone-700 leading-snug w-full">${questions[state.index].text}</h2><div id="b-area" class="space-y-3 w-full flex flex-col items-stretch"></div>`;
                         questions[state.index].options.forEach(opt => {
                             const b = document.createElement('button');
-                            b.className = "w-full bg-white p-5 rounded-2xl font-bold shadow-sm border border-stone-100 active:scale-95 transition-all";
+                            b.className = "w-full bg-white p-4 rounded-2xl font-bold shadow-sm border border-stone-100/80 active:scale-[0.98] transition-all text-base text-stone-700";
                             b.innerText = opt;
                             b.onclick = () => {
                                 const timeTaken = (Date.now() - state.startTime) / 1000;
@@ -134,9 +152,12 @@
                         });
                     }
                 } else if(state.type === 'reveal') {
+                    document.getElementById('player-timer').classList.add('hidden');
                     const q = questions[state.index];
                     const resp = (data.responses && data.responses[`q_${state.index}`]) || {};
-                    const isOk = resp[myId]?.choice === q.answer;
+                    const choice = resp[myId]?.choice;
+                    const isOk = q.answers.includes(choice);
+                    
                     if(lastQProcessed !== state.index) {
                         lastQProcessed = state.index;
                         if(isOk) {
@@ -147,11 +168,17 @@
                             });
                         }
                     }
-                    ui.innerHTML = `<div class="text-6xl mb-4">${isOk ? '✨' : '☁️'}</div><p class="text-stone-500 mb-2">La réponse était :</p><div class="bg-[#86a373] text-white text-3xl font-wedding py-6 rounded-3xl shadow-lg">${q.answer}</div>`;
+                    
+                    let displayAns = q.answers.length > 0 ? q.answers.join(' ou ') : "Aucune ! 🤭";
+                    ui.innerHTML = `
+                        <div class="text-7xl mb-3 animate__animated animate__bounceIn">${isOk ? '✨' : '❌'}</div>
+                        <h3 class="text-3xl font-bold mb-4 ${isOk ? 'text-[#86a373]' : 'text-red-400'}">${isOk ? 'Bien joué !' : 'Raté...'}</h3>
+                        <p class="text-stone-500 mb-2 text-xs uppercase tracking-wide">La réponse était :</p>
+                        <div class="bg-[#86a373] text-white text-2xl font-wedding py-5 px-6 rounded-3xl shadow-lg w-full">${displayAns}</div>`;
                 } else if(state.type === 'scores') {
-                    ui.innerHTML = `<div class="text-6xl mb-4 animate__animated animate__tada">🏆</div><h2 class="text-3xl font-wedding text-[#86a373] mb-2">Fin du Quiz</h2><p class="font-bold">Regardez l'écran géant !</p>`;
+                    ui.innerHTML = `<div class="text-7xl mb-4 animate__animated animate__tada">🏆</div><h2 class="text-4xl font-wedding text-[#86a373] mb-2">Fin du Quiz</h2><p class="font-bold text-stone-600">Regardez l'écran géant !</p>`;
                 } else {
-                    ui.innerHTML = `<h2 class="text-3xl font-wedding text-[#86a373] mb-4">Emily & Romain</h2><p class="italic text-stone-500">Préparez-vous...</p>`;
+                    ui.innerHTML = `<h2 class="text-4xl font-wedding text-[#86a373] mb-3">Emily & Romain</h2><p class="italic text-stone-400">Préparez-vous...</p>`;
                 }
             });
         }

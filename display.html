@@ -5,7 +5,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Quicksand:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght=700&family=Quicksand:wght=400;700&display=swap" rel="stylesheet">
     <style>
         body { background-color: #fdfcf0; color: #4a3728; font-family: 'Quicksand', sans-serif; overflow: hidden; }
         .font-wedding { font-family: 'Dancing Script', cursive; }
@@ -18,7 +18,7 @@
 
     <div id="live-feed" class="fixed top-8 right-8 w-72 space-y-4 z-50"></div>
 
-    <div id="main" class="w-full max-w-6xl text-center px-10"></div>
+    <div id="main" class="w-full max-w-7xl text-center px-10"></div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
@@ -29,9 +29,21 @@
         const db = getDatabase(app);
 
         const questions = [
-            { text: "En quelle année s'est-on rencontré ?", answer: "2014" },
-            { text: "Qui avait les meilleures réponses arbitrage ?", answer: "Emily" },
-            { text: "Où s'est déroulé notre 1er date ?", answer: "Banc à Gargenville" }
+            { text: "Qui avait les meilleurs notes aux QCM d'arbitrage ?", answers: ["Emily"] },
+            { text: "Qui a eu la meilleure moyenne de BAC ?", answers: ["Emily"] },
+            { text: "Qui a visité le plus de capitales Européennes ?", answers: ["Romain"] },
+            { text: "Qui est le meilleur à Mario Kart ?", answers: ["Romain"] },
+            { text: "Qui est le plus grand supporter du PSG ?", answers: ["Romain"] },
+            { text: "Qui a le moins de mal à se lever le matin ?", answers: ["Emily"] },
+            { text: "Qui est le plus fan de The Voice ?", answers: ["Romain"] },
+            { text: "Qui aurait le plus de chance de faire The Voice ?", answers: [] },
+            { text: "Qui serait le meilleur à Koh Lanta ?", answers: ["Romain"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily est encore plus têtue que Romain"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily s'occupe du repassage à l'appart"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Romain est plus maniaque qu'Emily"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily a aidé un pigeon à couver son œuf sur le balcon"] },
+            { text: "Où nous sommes-nous embrassés pour la première fois ?", answers: ["Sur le quai du train"] },
+            { text: "Nous nous sommes embrassés pour la première fois il y a :", answers: ["3621 jours"] }
         ];
 
         let knownPlayers = new Set();
@@ -49,86 +61,106 @@
                     knownPlayers.add(id);
                     const div = document.createElement('div');
                     div.className = "feed-item bg-white p-4 rounded-2xl border border-[#e9e2c4] shadow-lg flex items-center gap-3";
-                    div.innerHTML = `<span class="text-2xl">${players[id].avatar}</span> <span class="font-bold">${players[id].name} est là !</span>`;
+                    div.innerHTML = `<span class="text-2xl">${players[id].avatar}</span> <span class="font-bold">${players[id].name} a rejoint !</span>`;
                     document.getElementById('live-feed').prepend(div);
                     setTimeout(() => div.remove(), 4000);
                 }
             });
 
-            // Calcul Scores Cumulés Équipes
-            let totalPossiblePoints = state.nextIndex * pList.length;
-            if (state.type === 'reveal' || state.type === 'scores') totalPossiblePoints = (state.index + 1) * pList.length;
-            
+            // Calcul avancement
+            let currentFinishedQuestions = state.nextIndex; 
+            if (state.type === 'reveal' || state.type === 'scores') {
+                currentFinishedQuestions = state.index + 1;
+            }
+            if (currentFinishedQuestions < 1) currentFinishedQuestions = 1;
+
             let eScore = 0, rScore = 0;
-            pList.forEach(p => { if(p.team === 'Emily') eScore += (p.score || 0); else rScore += (p.score || 0); });
+            pList.forEach(p => { 
+                if(p.team === 'Emily') eScore += (p.score || 0); 
+                else rScore += (p.score || 0); 
+            });
             
             const eTeamCount = pList.filter(p => p.team === 'Emily').length;
             const rTeamCount = pList.filter(p => p.team === 'Romain').length;
             
-            const ePercent = eTeamCount ? Math.round((eScore / (state.type === 'scores' ? 3 : (state.nextIndex || 1)) / eTeamCount) * 100) : 0;
-            const rPercent = rTeamCount ? Math.round((rScore / (state.type === 'scores' ? 3 : (state.nextIndex || 1)) / rTeamCount) * 100) : 0;
+            const ePercent = eTeamCount ? Math.round((eScore / (currentFinishedQuestions * eTeamCount)) * 100) : 0;
+            const rPercent = rTeamCount ? Math.round((rScore / (currentFinishedQuestions * rTeamCount)) * 100) : 0;
 
             if(state.type === 'lobby') {
                 main.innerHTML = `
-                    <h1 class="text-[8rem] font-wedding text-[#86a373] animate__animated animate__fadeInDown italic leading-none">Emily & Romain</h1>
-                    <div class="mt-12 space-y-8">
-                        <p class="text-3xl text-stone-400 uppercase tracking-widest animate__animated animate__fadeIn animate__delay-1s">Le Quiz va commencer...</p>
-                        <div class="flex justify-center gap-10">
-                            <div class="card px-10 py-6 text-2xl font-bold border-l-[10px] border-[#86a373]">🌿 Team Emily : ${eTeamCount}</div>
-                            <div class="card px-10 py-6 text-2xl font-bold border-l-[10px] border-[#d4a373]">🌻 Team Romain : ${rTeamCount}</div>
+                    <h1 class="text-[7rem] font-wedding text-[#86a373] animate__animated animate__fadeInDown italic leading-none mb-4">Emily & Romain</h1>
+                    <div class="mt-8 space-y-6">
+                        <p class="text-2xl text-stone-400 uppercase tracking-widest animate__animated animate__fadeIn animate__delay-1s">
+                            ${state.nextIndex === 0 ? "Le Quiz va commencer..." : `Prêts pour la question ${state.nextIndex + 1} / 15 ?`}
+                        </p>
+                        <div class="flex justify-center gap-8">
+                            <div class="card px-8 py-4 text-xl font-bold border-l-[10px] border-[#86a373]">🌿 Team Emily : ${eTeamCount}</div>
+                            <div class="card px-8 py-4 text-xl font-bold border-l-[10px] border-[#d4a373]">🌻 Team Romain : ${rTeamCount}</div>
                         </div>
                         ${state.nextIndex > 0 ? `
-                        <div class="mt-10">
-                            <p class="text-stone-400 uppercase text-xs mb-4 tracking-[0.3em]">Score Général Temporaire</p>
+                        <div class="mt-8 animate__animated animate__fadeIn">
+                            <p class="text-stone-400 uppercase text-xs mb-2 tracking-[0.3em]">Score Général Temporaire</p>
                             <div class="flex justify-center gap-20">
-                                <div><p class="text-7xl font-bold text-[#86a373]">${ePercent}%</p></div>
-                                <div><p class="text-7xl font-bold text-[#d4a373]">${rPercent}%</p></div>
+                                <div><p class="text-6xl font-bold text-[#86a373]">${ePercent}%</p><p class="text-xs uppercase tracking-wider text-stone-400">🌿 Emily</p></div>
+                                <div><p class="text-6xl font-bold text-[#d4a373]">${rPercent}%</p><p class="text-xs uppercase tracking-wider text-stone-400">🌻 Romain</p></div>
                             </div>
                         </div>` : ''}
                     </div>`;
             } else if(state.type === 'voting') {
                 const votes = Object.keys(data.responses?.[`q_${state.index}`] || {}).length;
                 main.innerHTML = `
-                    <h2 class="text-6xl font-bold mb-10 text-stone-700">${questions[state.index].text}</h2>
-                    <div class="text-[15rem] font-black text-[#e9c46a] animate__animated animate__pulse animate__infinite">${votes}</div>
-                    <p class="text-2xl uppercase text-stone-400 tracking-[0.5em]">Votes enregistrés sur ${pList.length}</p>`;
+                    <p class="text-xl text-stone-400 uppercase mb-2 tracking-widest">Question ${state.index + 1} / 15</p>
+                    <h2 class="text-5xl font-bold mb-8 text-stone-700 max-w-4xl mx-auto leading-tight">${questions[state.index].text}</h2>
+                    <div class="text-[12rem] font-black text-[#e9c46a] animate__animated animate__pulse animate__infinite leading-none mb-4">${votes}</div>
+                    <p class="text-xl uppercase text-stone-400 tracking-[0.5em]">Votes enregistrés sur ${pList.length}</p>`;
             } else if(state.type === 'reveal') {
                 const q = questions[state.index];
+                let displayAns = q.answers.length > 0 ? q.answers.join(' ou ') : "Aucune ! 🤭 (C'était un piège)";
                 main.innerHTML = `
-                    <p class="text-2xl text-stone-400 uppercase mb-4 tracking-widest italic font-wedding">C'était bien...</p>
-                    <h2 class="text-[8rem] font-bold text-[#86a373] mb-16 leading-none">${q.answer}</h2>
-                    <div class="grid grid-cols-2 gap-10">
-                        <div class="card p-10"><p class="text-8xl font-black text-[#86a373]">${ePercent}%</p><p class="text-sm uppercase tracking-widest mt-2">Team Emily (Général)</p></div>
-                        <div class="card p-10"><p class="text-8xl font-black text-[#d4a373]">${rPercent}%</p><p class="text-sm uppercase tracking-widest mt-2">Team Romain (Général)</p></div>
+                    <p class="text-xl text-stone-400 uppercase mb-2 tracking-widest italic font-wedding">La réponse était...</p>
+                    <h2 class="text-[5rem] font-bold text-[#86a373] mb-12 leading-tight max-w-4xl mx-auto">${displayAns}</h2>
+                    <p class="text-stone-400 uppercase text-xs mb-4 tracking-[0.3em]">Classement Général mis à jour</p>
+                    <div class="grid grid-cols-2 gap-10 max-w-4xl mx-auto">
+                        <div class="card p-8"><p class="text-7xl font-black text-[#86a373]">${ePercent}%</p><p class="text-xs uppercase tracking-widest mt-2 opacity-60">Team Emily</p></div>
+                        <div class="card p-8"><p class="text-7xl font-black text-[#d4a373]">${rPercent}%</p><p class="text-xs uppercase tracking-widest mt-2 opacity-60">Team Romain</p></div>
                     </div>`;
             } else if(state.type === 'scores') {
                 confetti({ particleCount: 300, spread: 150, origin: { y: 0.4 } });
                 const sorted = [...pList].sort((a,b) => b.score - a.score || a.totalTime - b.totalTime);
                 const king = pList.filter(p => p.totalTime > 0).sort((a,b) => a.totalTime - b.totalTime)[0];
-                const winningTeam = ePercent > rPercent ? "Emily" : "Romain";
+                
+                let winningTeam = "Égalité ! 🥂";
+                if (ePercent > rPercent) winningTeam = "Team Emily 🌿";
+                else if (rPercent > ePercent) winningTeam = "Team Romain 🌻";
 
                 main.innerHTML = `
-                <h2 class="text-7xl font-wedding text-[#86a373] mb-10">Victoire Finale : Team ${winningTeam} !</h2>
-                <div class="grid grid-cols-12 gap-6 items-start">
+                <h2 class="text-5xl font-wedding text-[#86a373] mb-6">Victoire Finale : ${winningTeam}</h2>
+                <div class="grid grid-cols-12 gap-6 items-start text-left">
                     <div class="col-span-4 space-y-4">
-                        <div class="card p-8 bg-[#86a373]/5"><p class="text-6xl font-black text-[#86a373]">${ePercent}%</p><p class="text-xs uppercase font-bold opacity-60">Team Emily</p></div>
-                        <div class="card p-8 bg-[#d4a373]/5"><p class="text-6xl font-black text-[#d4a373]">${rPercent}%</p><p class="text-xs uppercase font-bold opacity-60">Team Romain</p></div>
+                        <div class="card p-6 bg-[#86a373]/5 text-center"><p class="text-5xl font-black text-[#86a373]">${ePercent}%</p><p class="text-xs uppercase font-bold opacity-60 mt-1">Précision Team Emily</p></div>
+                        <div class="card p-6 bg-[#d4a373]/5 text-center"><p class="text-5xl font-black text-[#d4a373]">${rPercent}%</p><p class="text-xs uppercase font-bold opacity-60 mt-1">Précision Team Romain</p></div>
                     </div>
-                    <div class="col-span-5 card p-10 text-left border-t-[12px] border-[#86a373]">
-                        <p class="text-center font-bold uppercase text-xs mb-8 tracking-widest border-b pb-4">Top 5 Invités</p>
-                        <div class="space-y-4">
-                            ${sorted.slice(0,5).map((p,i) => `<div class="flex justify-between text-2xl"><span>${i+1}. ${p.avatar} ${p.name}</span><span class="font-bold">${p.score} pts</span></div>`).join('')}
+                    
+                    <div class="col-span-5 card p-6 border-t-[12px] border-[#86a373]">
+                        <p class="text-center font-bold uppercase text-xs mb-4 tracking-widest border-b pb-2">Top 10 Invités</p>
+                        <div class="space-y-1.5 max-h-[380px] overflow-hidden">
+                            ${sorted.slice(0,10).map((p,i) => `
+                                <div class="flex justify-between text-base border-b border-stone-50 pb-0.5">
+                                    <span><span class="inline-block w-6 font-bold text-stone-400">${i+1}.</span> ${p.avatar} ${p.name}</span>
+                                    <span class="font-bold text-[#86a373]">${p.score} / 15 pts</span>
+                                </div>`).join('')}
                         </div>
                     </div>
-                    <div class="col-span-3 space-y-6">
-                        <div class="card p-6 border-2 border-[#e9c46a] animate__animated animate__fadeInRight animate__delay-1s">
-                            <p class="text-xs uppercase font-bold mb-2">⚡ King of Speed</p>
-                            <p class="text-3xl font-bold">${king ? king.name : '???'}</p>
-                            <p class="text-[10px] opacity-60 mt-1">${king ? (king.totalTime/3).toFixed(2) : '0'}s de moyenne</p>
+                    
+                    <div class="col-span-3 space-y-4 text-center">
+                        <div class="card p-5 border-2 border-[#e9c46a] animate__animated animate__fadeInRight animate__delay-1s">
+                            <p class="text-xs uppercase font-bold mb-1">⚡ King of Speed</p>
+                            <p class="text-2xl font-bold truncate">${king ? king.name : '???'}</p>
+                            <p class="text-[10px] opacity-60 mt-1">${king ? (king.totalTime / 15).toFixed(2) : '0'}s / réponse</p>
                         </div>
-                        <div class="card p-6 bg-[#4a3728] text-white animate__animated animate__fadeInRight animate__delay-2s">
-                            <p class="text-xs uppercase font-bold mb-2">🏅 Champion</p>
-                            <p class="text-4xl font-wedding text-[#e9c46a]">${sorted[0] ? sorted[0].name : '???'}</p>
+                        <div class="card p-5 bg-[#4a3728] text-white animate__animated animate__fadeInRight animate__delay-2s">
+                            <p class="text-xs uppercase font-bold mb-1">🏅 Grand Champion</p>
+                            <p class="text-3xl font-wedding text-[#e9c46a] truncate">${sorted[0] ? sorted[0].name : '???'}</p>
                         </div>
                     </div>
                 </div>`;
