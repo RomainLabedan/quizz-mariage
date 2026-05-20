@@ -110,78 +110,89 @@
             await set(newRef, { name, team, avatar: selectedAvatar, score: 0, totalTime: 0 });
         };
 
-        if(myId) {
-            onValue(ref(db), (snap) => {
-                const data = snap.val() || {};
-                const myData = data.players ? data.players[myId] : null;
-                const state = data.game_state || { type: 'lobby' };
-                const ui = document.getElementById('game-ui');
-                if(!myData) return;
+        // L'écouteur tourne EN PERMANENCE pour intercepter les connexions et les resets en direct
+        onValue(ref(db), (snap) => {
+            const data = snap.val() || {};
+            const myData = (data.players && myId) ? data.players[myId] : null;
+            const state = data.game_state || { type: 'lobby' };
+            const ui = document.getElementById('game-ui');
 
-                document.getElementById('screen-login').classList.add('hidden');
-                document.getElementById('screen-game').classList.remove('hidden');
-                document.getElementById('user-footer').classList.remove('hidden');
-                document.getElementById('body-bg').className = myData.team === 'Emily' ? 'team-emily' : 'team-romain';
-                document.getElementById('foot-avatar').innerText = myData.avatar;
-                document.getElementById('foot-name').innerText = myData.name;
-                document.getElementById('foot-score').innerText = myData.score || 0;
-
+            // CORRECTION RESET : Si l'id local n'est pas/plus dans la base de données, on force le retour au login
+            if (!myData) {
+                myId = null;
+                localStorage.removeItem('quiz_pid');
+                document.getElementById('screen-login').classList.remove('hidden');
+                document.getElementById('screen-game').classList.add('hidden');
+                document.getElementById('user-footer').classList.add('hidden');
+                document.getElementById('body-bg').className = 'bg-[#fdfcf0]';
                 clearInterval(timerInterval);
-                if(state.type === 'voting') {
-                    document.getElementById('player-timer').classList.remove('hidden');
-                    const updateT = () => {
-                        const rem = Math.max(0, 30 - Math.floor((Date.now() - state.startTime) / 1000));
-                        document.getElementById('player-timer').innerText = rem;
-                    };
-                    updateT(); timerInterval = setInterval(updateT, 1000);
+                return;
+            }
 
-                    const resp = (data.responses && data.responses[`q_${state.index}`]) || {};
-                    if(resp[myId]) {
-                        ui.innerHTML = `<div class="text-6xl mb-4 animate__animated animate__fadeIn">🌿</div><h2 class="text-xl font-bold">C'est envoyé !</h2><p class="text-stone-400 mt-2">Attendons les résultats...</p>`;
-                    } else {
-                        ui.innerHTML = `<h2 class="text-xl font-bold mb-5 text-stone-700 leading-snug w-full">${questions[state.index].text}</h2><div id="b-area" class="space-y-3 w-full flex flex-col items-stretch"></div>`;
-                        questions[state.index].options.forEach(opt => {
-                            const b = document.createElement('button');
-                            b.className = "w-full bg-white p-4 rounded-2xl font-bold shadow-sm border border-stone-100/80 active:scale-[0.98] transition-all text-base text-stone-700";
-                            b.innerText = opt;
-                            b.onclick = () => {
-                                const timeTaken = (Date.now() - state.startTime) / 1000;
-                                set(ref(db, `responses/q_${state.index}/${myId}`), { choice: opt, time: timeTaken });
-                            };
-                            document.getElementById('b-area').appendChild(b);
+            // Si le joueur existe, on affiche l'interface de jeu
+            document.getElementById('screen-login').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            document.getElementById('user-footer').classList.remove('hidden');
+            document.getElementById('body-bg').className = myData.team === 'Emily' ? 'team-emily' : 'team-romain';
+            document.getElementById('foot-avatar').innerText = myData.avatar;
+            document.getElementById('foot-name').innerText = myData.name;
+            document.getElementById('foot-score').innerText = myData.score || 0;
+
+            clearInterval(timerInterval);
+            if(state.type === 'voting') {
+                document.getElementById('player-timer').classList.remove('hidden');
+                const updateT = () => {
+                    const rem = Math.max(0, 30 - Math.floor((Date.now() - state.startTime) / 1000));
+                    document.getElementById('player-timer').innerText = rem;
+                };
+                updateT(); timerInterval = setInterval(updateT, 1000);
+
+                const resp = (data.responses && data.responses[`q_${state.index}`]) || {};
+                if(resp[myId]) {
+                    ui.innerHTML = `<div class="text-6xl mb-4 animate__animated animate__fadeIn">🌿</div><h2 class="text-xl font-bold">C'est envoyé !</h2><p class="text-stone-400 mt-2">Attendons les résultats...</p>`;
+                } else {
+                    ui.innerHTML = `<h2 class="text-xl font-bold mb-5 text-stone-700 leading-snug w-full">${questions[state.index].text}</h2><div id="b-area" class="space-y-3 w-full flex flex-col items-stretch"></div>`;
+                    questions[state.index].options.forEach(opt => {
+                        const b = document.createElement('button');
+                        b.className = "w-full bg-white p-4 rounded-2xl font-bold shadow-sm border border-stone-100/80 active:scale-[0.98] transition-all text-base text-stone-700";
+                        b.innerText = opt;
+                        b.onclick = () => {
+                            const timeTaken = (Date.now() - state.startTime) / 1000;
+                            set(ref(db, `responses/q_${state.index}/${myId}`), { choice: opt, time: timeTaken });
+                        };
+                        document.getElementById('b-area').appendChild(b);
+                    });
+                }
+            } else if(state.type === 'reveal') {
+                document.getElementById('player-timer').classList.add('hidden');
+                const q = questions[state.index];
+                const resp = (data.responses && data.responses[`q_${state.index}`]) || {};
+                const choice = resp[myId]?.choice;
+                const isOk = q.answers.includes(choice);
+                
+                if(lastQProcessed !== state.index) {
+                    lastQProcessed = state.index;
+                    if(isOk) {
+                        confetti({ particleCount: 40, spread: 50, origin: { y: 0.8 } });
+                        update(ref(db, `players/${myId}`), { 
+                            score: (myData.score || 0) + 1,
+                            totalTime: (myData.totalTime || 0) + (resp[myId].time || 30)
                         });
                     }
-                } else if(state.type === 'reveal') {
-                    document.getElementById('player-timer').classList.add('hidden');
-                    const q = questions[state.index];
-                    const resp = (data.responses && data.responses[`q_${state.index}`]) || {};
-                    const choice = resp[myId]?.choice;
-                    const isOk = q.answers.includes(choice);
-                    
-                    if(lastQProcessed !== state.index) {
-                        lastQProcessed = state.index;
-                        if(isOk) {
-                            confetti({ particleCount: 40, spread: 50, origin: { y: 0.8 } });
-                            update(ref(db, `players/${myId}`), { 
-                                score: (myData.score || 0) + 1,
-                                totalTime: (myData.totalTime || 0) + (resp[myId].time || 30)
-                            });
-                        }
-                    }
-                    
-                    let displayAns = q.answers.length > 0 ? q.answers.join(' ou ') : "Aucune ! 🤭";
-                    ui.innerHTML = `
-                        <div class="text-7xl mb-3 animate__animated animate__bounceIn">${isOk ? '✨' : '❌'}</div>
-                        <h3 class="text-3xl font-bold mb-4 ${isOk ? 'text-[#86a373]' : 'text-red-400'}">${isOk ? 'Bien joué !' : 'Raté...'}</h3>
-                        <p class="text-stone-500 mb-2 text-xs uppercase tracking-wide">La réponse était :</p>
-                        <div class="bg-[#86a373] text-white text-2xl font-wedding py-5 px-6 rounded-3xl shadow-lg w-full">${displayAns}</div>`;
-                } else if(state.type === 'scores') {
-                    ui.innerHTML = `<div class="text-7xl mb-4 animate__animated animate__tada">🏆</div><h2 class="text-4xl font-wedding text-[#86a373] mb-2">Fin du Quiz</h2><p class="font-bold text-stone-600">Regardez l'écran géant !</p>`;
-                } else {
-                    ui.innerHTML = `<h2 class="text-4xl font-wedding text-[#86a373] mb-3">Emily & Romain</h2><p class="italic text-stone-400">Préparez-vous...</p>`;
                 }
-            });
-        }
+                
+                let displayAns = q.answers.length > 0 ? q.answers.join(' ou ') : "Aucune ! 🤭";
+                ui.innerHTML = `
+                    <div class="text-7xl mb-3 animate__animated animate__bounceIn">${isOk ? '✨' : '❌'}</div>
+                    <h3 class="text-3xl font-bold mb-4 ${isOk ? 'text-[#86a373]' : 'text-red-400'}">${isOk ? 'Bien joué !' : 'Raté...'}</h3>
+                    <p class="text-stone-500 mb-2 text-xs uppercase tracking-wide">La réponse était :</p>
+                    <div class="bg-[#86a373] text-white text-2xl font-wedding py-5 px-6 rounded-3xl shadow-lg w-full">${displayAns}</div>`;
+            } else if(state.type === 'scores') {
+                ui.innerHTML = `<div class="text-7xl mb-4 animate__animated animate__tada">🏆</div><h2 class="text-4xl font-wedding text-[#86a373] mb-2">Fin du Quiz</h2><p class="font-bold text-stone-600">Regardez l'écran géant !</p>`;
+            } else {
+                ui.innerHTML = `<h2 class="text-4xl font-wedding text-[#86a373] mb-3">Emily & Romain</h2><p class="italic text-stone-400">Préparez-vous...</p>`;
+            }
+        });
     </script>
 </body>
 </html>
