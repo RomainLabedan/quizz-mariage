@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8"><title>LIVE - Emily & Romain</title>
+    <meta charset="UTF-8">
+    <title>LIVE - Emily & Romain</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -14,7 +15,7 @@
         @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
     </style>
 </head>
-<body class="flex flex-col items-center justify-center min-h-screen">
+<body class="flex flex-col items-center justify-center min-h-screen p-10">
 
     <div id="live-feed" class="fixed top-8 right-8 w-72 space-y-4 z-50"></div>
 
@@ -29,24 +30,28 @@
         const db = getDatabase(app);
 
         const questions = [
-            { text: "Qui avait les meilleurs notes aux QCM d'arbitrage ?", answers: ["Emily"] },
-            { text: "Qui a eu la meilleure moyenne de BAC ?", answers: ["Emily"] },
-            { text: "Qui a visité le plus de capitales Européennes ?", answers: ["Romain"] },
-            { text: "Qui est le meilleur à Mario Kart ?", answers: ["Romain"] },
-            { text: "Qui est le plus grand supporter du PSG ?", answers: ["Romain"] },
-            { text: "Qui a le moins de mal à se lever le matin ?", answers: ["Emily"] },
-            { text: "Qui est le plus fan de The Voice ?", answers: ["Romain"] },
-            { text: "Qui aurait le plus de chance de faire The Voice ?", answers: [] },
-            { text: "Qui serait le meilleur à Koh Lanta ?", answers: ["Romain"] },
-            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily est encore plus têtue que Romain"] },
-            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily s'occupe du repassage à l'appart"] },
-            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Romain est plus maniaque qu'Emily"] },
-            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily a aidé un pigeon à couver son œuf sur le balcon"] },
-            { text: "Où nous sommes-nous embrassés pour la première fois ?", answers: ["Sur le quai du train"] },
-            { text: "Nous nous sommes embrassés pour la première fois il y a :", answers: ["3621 jours"] }
+            { text: "Qui avait les meilleurs notes aux QCM d'arbitrage ?", options: ["Romain", "Emily"] },
+            { text: "Qui a eu la meilleure moyenne de BAC ?", options: ["Romain", "Emily"] },
+            { text: "Qui a visité le plus de capitales Européennes ?", options: ["Romain", "Emily"] },
+            { text: "Qui est le meilleur à Mario Kart ?", options: ["Romain", "Emily"] },
+            { text: "Qui est le plus grand supporter du PSG ?", options: ["Romain", "Emily"] },
+            { text: "Qui a le moins de mal à se lever le matin ?", options: ["Romain", "Emily"] },
+            { text: "Qui est le plus fan de The Voice ?", options: ["Romain", "Emily"] },
+            { text: "Qui aurait le plus de chance de faire The Voice ?", options: ["Romain", "Emily"] },
+            { text: "Qui serait le meilleur à Koh Lanta ?", options: ["Romain", "Emily"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", options: ["Romain a habité dans un bar pendant ses études à Belfort", "Romain adore les potins", "Romain ne sait pas prononcer T-Shirt", "Emily est encore plus têtue que Romain"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", options: ["Emily s'occupe du repassage à l'appart", "Emily a cramé un steak la 1ère fois qu'elle a cuisiné chez Romain", "Romain peut vivre 2 mois avec une valise non vidée", "Emily a volé et revendu le téléphone de Romain pour le séduire"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", options: ["Romain est plus maniaque qu'Emily", "Emily préfère mourir de faim que se faire à manger", "Emily se change en grimlin quand elle a faim", "Les pigeons ont passé plus de temps que nous sur notre balcon"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", options: ["Romain est un plus gros mangeur qu'Emily", "Emily a aidé un pigeon à couver son œuf sur le balcon", "Emily détestait Romain à leur rencontre", "Emily est plus susceptible que Romain"] },
+            { text: "Où nous sommes-nous embrassés pour la première fois ?", options: ["Au bord d'un terrain", "Devant le lycée", "Sur le quai du train", "Sur les bords de Seine"] },
+            { text: "Nous nous sommes embrassés pour la première fois il y a :", answers: ["3621 jours"], options: ["3521 jours", "514 semaines", "3621 jours", "519 semaines"] }
         ];
 
         let knownPlayers = new Set();
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
 
         onValue(ref(db), (snap) => {
             const data = snap.val() || {};
@@ -55,36 +60,44 @@
             const pList = Object.values(players);
             const main = document.getElementById('main');
 
-            // Live Feed
             Object.keys(players).forEach(id => {
                 if(!knownPlayers.has(id)) {
                     knownPlayers.add(id);
                     const div = document.createElement('div');
                     div.className = "feed-item bg-white p-4 rounded-2xl border border-[#e9e2c4] shadow-lg flex items-center gap-3";
-                    div.innerHTML = `<span class="text-2xl">${players[id].avatar}</span> <span class="font-bold">${players[id].name} a rejoint !</span>`;
+                    div.innerHTML = `<span class="text-2xl">${players[id].avatar || '🥂'}</span> <span class="font-bold">${escapeHtml(players[id].name)} a rejoint !</span>`;
                     document.getElementById('live-feed').prepend(div);
                     setTimeout(() => div.remove(), 4000);
                 }
             });
 
-            // Calcul avancement
             let currentFinishedQuestions = state.nextIndex; 
             if (state.type === 'reveal' || state.type === 'scores') {
                 currentFinishedQuestions = state.index + 1;
             }
             if (currentFinishedQuestions < 1) currentFinishedQuestions = 1;
 
-            let eScore = 0, rScore = 0;
-            pList.forEach(p => { 
-                if(p.team === 'Emily') eScore += (p.score || 0); 
-                else rScore += (p.score || 0); 
+            let emilyRatiosSum = 0, emilyValidPlayers = 0;
+            let romainRatiosSum = 0, romainValidPlayers = 0;
+
+            pList.forEach(p => {
+                // Calcule le ratio par rapport au nombre maximum de questions posées jusqu'ici
+                const playerRatio = Math.min(100, Math.round(((p.score || 0) / currentFinishedQuestions) * 100));
+                
+                if(p.team === 'Emily') {
+                    emilyRatiosSum += playerRatio;
+                    emilyValidPlayers++;
+                } else if(p.team === 'Romain') {
+                    romainRatiosSum += playerRatio;
+                    romainValidPlayers++;
+                }
             });
+
+            const ePercent = emilyValidPlayers ? Math.round(emilyRatiosSum / emilyValidPlayers) : 0;
+            const rPercent = romainValidPlayers ? Math.round(romainRatiosSum / romainValidPlayers) : 0;
             
             const eTeamCount = pList.filter(p => p.team === 'Emily').length;
             const rTeamCount = pList.filter(p => p.team === 'Romain').length;
-            
-            const ePercent = eTeamCount ? Math.round((eScore / (currentFinishedQuestions * eTeamCount)) * 100) : 0;
-            const rPercent = rTeamCount ? Math.round((rScore / (currentFinishedQuestions * rTeamCount)) * 100) : 0;
 
             if(state.type === 'lobby') {
                 main.innerHTML = `
@@ -108,62 +121,23 @@
                     </div>`;
             } else if(state.type === 'voting') {
                 const votes = Object.keys(data.responses?.[`q_${state.index}`] || {}).length;
-                main.innerHTML = `
-                    <p class="text-xl text-stone-400 uppercase mb-2 tracking-widest">Question ${state.index + 1} / 15</p>
-                    <h2 class="text-5xl font-bold mb-8 text-stone-700 max-w-4xl mx-auto leading-tight">${questions[state.index].text}</h2>
-                    <div class="text-[12rem] font-black text-[#e9c46a] animate__animated animate__pulse animate__infinite leading-none mb-4">${votes}</div>
-                    <p class="text-xl uppercase text-stone-400 tracking-[0.5em]">Votes enregistrés sur ${pList.length}</p>`;
-            } else if(state.type === 'reveal') {
-                const q = questions[state.index];
-                let displayAns = q.answers.length > 0 ? q.answers.join(' ou ') : "Aucune ! 🤭 (C'était un piège)";
-                main.innerHTML = `
-                    <p class="text-xl text-stone-400 uppercase mb-2 tracking-widest italic font-wedding">La réponse était...</p>
-                    <h2 class="text-[5rem] font-bold text-[#86a373] mb-12 leading-tight max-w-4xl mx-auto">${displayAns}</h2>
-                    <p class="text-stone-400 uppercase text-xs mb-4 tracking-[0.3em]">Classement Général mis à jour</p>
-                    <div class="grid grid-cols-2 gap-10 max-w-4xl mx-auto">
-                        <div class="card p-8"><p class="text-7xl font-black text-[#86a373]">${ePercent}%</p><p class="text-xs uppercase tracking-widest mt-2 opacity-60">Team Emily</p></div>
-                        <div class="card p-8"><p class="text-7xl font-black text-[#d4a373]">${rPercent}%</p><p class="text-xs uppercase tracking-widest mt-2 opacity-60">Team Romain</p></div>
-                    </div>`;
-            } else if(state.type === 'scores') {
-                confetti({ particleCount: 300, spread: 150, origin: { y: 0.4 } });
-                const sorted = [...pList].sort((a,b) => b.score - a.score || a.totalTime - b.totalTime);
-                const king = pList.filter(p => p.totalTime > 0).sort((a,b) => a.totalTime - b.totalTime)[0];
+                const currentQ = questions[state.index];
                 
-                let winningTeam = "Égalité ! 🥂";
-                if (ePercent > rPercent) winningTeam = "Team Emily 🌿";
-                else if (rPercent > ePercent) winningTeam = "Team Romain 🌻";
+                let optionsHtml = `<div class="grid grid-cols-2 gap-4 max-w-3xl mx-auto mt-6">`;
+                currentQ.options.forEach(opt => {
+                    optionsHtml += `<div class="bg-white/80 p-4 border border-stone-200 rounded-2xl text-lg font-bold shadow-sm text-stone-600">${opt}</div>`;
+                });
+                optionsHtml += `</div>`;
 
                 main.innerHTML = `
-                <h2 class="text-5xl font-wedding text-[#86a373] mb-6">Victoire Finale : ${winningTeam}</h2>
-                <div class="grid grid-cols-12 gap-6 items-start text-left">
-                    <div class="col-span-4 space-y-4">
-                        <div class="card p-6 bg-[#86a373]/5 text-center"><p class="text-5xl font-black text-[#86a373]">${ePercent}%</p><p class="text-xs uppercase font-bold opacity-60 mt-1">Précision Team Emily</p></div>
-                        <div class="card p-6 bg-[#d4a373]/5 text-center"><p class="text-5xl font-black text-[#d4a373]">${rPercent}%</p><p class="text-xs uppercase font-bold opacity-60 mt-1">Précision Team Romain</p></div>
-                    </div>
-                    
-                    <div class="col-span-5 card p-6 border-t-[12px] border-[#86a373]">
-                        <p class="text-center font-bold uppercase text-xs mb-4 tracking-widest border-b pb-2">Top 10 Invités</p>
-                        <div class="space-y-1.5 max-h-[380px] overflow-hidden">
-                            ${sorted.slice(0,10).map((p,i) => `
-                                <div class="flex justify-between text-base border-b border-stone-50 pb-0.5">
-                                    <span><span class="inline-block w-6 font-bold text-stone-400">${i+1}.</span> ${p.avatar} ${p.name}</span>
-                                    <span class="font-bold text-[#86a373]">${p.score} / 15 pts</span>
-                                </div>`).join('')}
-                        </div>
-                    </div>
-                    
-                    <div class="col-span-3 space-y-4 text-center">
-                        <div class="card p-5 border-2 border-[#e9c46a] animate__animated animate__fadeInRight animate__delay-1s">
-                            <p class="text-xs uppercase font-bold mb-1">⚡ King of Speed</p>
-                            <p class="text-2xl font-bold truncate">${king ? king.name : '???'}</p>
-                            <p class="text-[10px] opacity-60 mt-1">${king ? (king.totalTime / 15).toFixed(2) : '0'}s / réponse</p>
-                        </div>
-                        <div class="card p-5 bg-[#4a3728] text-white animate__animated animate__fadeInRight animate__delay-2s">
-                            <p class="text-xs uppercase font-bold mb-1">🏅 Grand Champion</p>
-                            <p class="text-3xl font-wedding text-[#e9c46a] truncate">${sorted[0] ? sorted[0].name : '???'}</p>
-                        </div>
-                    </div>
-                </div>`;
+                    <p class="text-xl text-stone-400 uppercase mb-2 tracking-widest">Question ${state.index + 1} / 15</p>
+                    <h2 class="text-5xl font-bold mb-4 text-stone-700 max-w-4xl mx-auto leading-tight">${currentQ.text}</h2>
+                    ${optionsHtml}
+                    <div class="text-[10rem] font-black text-[#e9c46a] animate__animated animate__pulse animate__infinite leading-none my-2">${votes}</div>
+                    <p class="text-xl uppercase text-stone-400 tracking-[0.5em]">Votes enregistrés sur ${pList.length} participants</p>
+                `;
+            } else if(state.type === 'reveal' || state.type === 'scores') {
+                main.innerHTML = `<h1 class="text-5xl font-wedding text-[#86a373] mb-4">Affichage des résultats...</h1>`;
             }
         });
     </script>

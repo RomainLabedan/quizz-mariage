@@ -72,14 +72,14 @@
             { text: "Qui a eu la meilleure moyenne de BAC ?", answers: ["Emily"], options: ["Romain", "Emily"] },
             { text: "Qui a visité le plus de capitales Européennes ?", answers: ["Romain"], options: ["Romain", "Emily"] },
             { text: "Qui est le meilleur à Mario Kart ?", answers: ["Romain"], options: ["Romain", "Emily"] },
-            { text: "Qui est le plus grand supporter du PSG ?", answers: ["Romain", "Romain "], options: ["Romain", "Romain "] },
+            { text: "Qui est le plus grand supporter du PSG ?", answers: ["Romain"], options: ["Romain", "Emily"] },
             { text: "Qui a le moins de mal à se lever le matin ?", answers: ["Emily"], options: ["Romain", "Emily"] },
             { text: "Qui est le plus fan de The Voice ?", answers: ["Romain"], options: ["Romain", "Emily"] },
-            { text: "Qui aurait le plus de chance de faire The Voice ?", answers: [], options: ["Romain", "Emily"] },
+            { text: "Qui aurait le plus de chance de faire The Voice ?", answers: [], options: ["Romain", "Emily"] }, 
             { text: "Qui serait le meilleur à Koh Lanta ?", answers: ["Romain"], options: ["Romain", "Emily"] },
             { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily est encore plus têtue que Romain"], options: ["Romain a habité dans un bar pendant ses études à Belfort", "Romain adore les potins", "Romain ne sait pas prononcer T-Shirt", "Emily est encore plus têtue que Romain"] },
             { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily s'occupe du repassage à l'appart"], options: ["Emily s'occupe du repassage à l'appart", "Emily a cramé un steak la 1ère fois qu'elle a cuisiné chez Romain", "Romain peut vivre 2 mois avec une valise non vidée", "Emily a volé et revendu le téléphone de Romain pour le séduire"] },
-            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Romain est plus maniaque qu'Emily"], options: ["Romain is plus maniaque qu'Emily", "Emily préfère mourir de faim que se faire à manger", "Emily se change en grimlin quand elle a faim", "Les pigeons ont passé plus de temps que nous sur notre balcon"] },
+            { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Romain est plus maniaque qu'Emily"], options: ["Romain est plus maniaque qu'Emily", "Emily préfère mourir de faim que se faire à manger", "Emily se change en grimlin quand elle a faim", "Les pigeons ont passé plus de temps que nous sur notre balcon"] },
             { text: "Laquelle de ces anecdotes est fausse ?", answers: ["Emily a aidé un pigeon à couver son œuf sur le balcon"], options: ["Romain est un plus gros mangeur qu'Emily", "Emily a aidé un pigeon à couver son œuf sur le balcon", "Emily détestait Romain à leur rencontre", "Emily est plus susceptible que Romain"] },
             { text: "Où nous sommes-nous embrassés pour la première fois ?", answers: ["Sur le quai du train"], options: ["Au bord d'un terrain", "Devant le lycée", "Sur le quai du train", "Sur les bords de Seine"] },
             { text: "Nous nous sommes embrassés pour la première fois il y a :", answers: ["3621 jours"], options: ["3521 jours", "514 semaines", "3621 jours", "519 semaines"] }
@@ -87,8 +87,8 @@
 
         let selectedAvatar = '🥂';
         let myId = localStorage.getItem('quiz_pid');
-        let lastQProcessed = -1;
         let timerInterval;
+        let unsubscribeDb = null;
 
         window.setAvatar = (el, av) => {
             selectedAvatar = av;
@@ -96,8 +96,8 @@
             el.classList.add('selected-avatar');
         };
 
-        // Déconnexion et reset propre de l'affichage local
         function resetToLogin() {
+            if (unsubscribeDb) { unsubscribeDb(); unsubscribeDb = null; }
             myId = null;
             localStorage.removeItem('quiz_pid');
             document.getElementById('screen-login').classList.remove('hidden');
@@ -110,37 +110,53 @@
         window.joinGame = async (team) => {
             const name = document.getElementById('username').value.trim();
             if(!name) return alert("Votre prénom ? 😊");
+            
+            // 1. On va lire l'état actuel du jeu pour savoir s'il est verrouillé
+            const stateSnap = await get(ref(db, 'game_state'));
+            const state = stateSnap.val() || { type: 'lobby', nextIndex: 0 };
+            
+            // Si le jeu a démarré (on est plus à la toute première attente du lobby)
+            if (state.nextIndex > 0 || state.type !== 'lobby') {
+                alert("🔒 Désolé ! Le quiz a déjà commencé, il n'est plus possible de s'inscrire en cours de route. Regardez l'écran géant avec les autres ! 👀");
+                return;
+            }
+
             const playersSnap = await get(ref(db, 'players'));
             const players = playersSnap.val() || {};
-            if(Object.values(players).find(p => p.name.toLowerCase() === name.toLowerCase()) && !myId) {
-                if(!confirm(`"${name}" est déjà inscrit. Est-ce bien vous ?`)) return;
+            
+            const existingPlayerKey = Object.keys(players).find(k => players[k].name.toLowerCase() === name.toLowerCase());
+            if(existingPlayerKey) {
+                if(confirm(`"${name}" est déjà inscrit. S'agit-il de vous pour une reconnexion ?`)) {
+                    myId = existingPlayerKey;
+                    localStorage.setItem('quiz_pid', myId);
+                    startDatabaseListeners();
+                    return;
+                } else { return; }
             }
+            
             const newRef = push(ref(db, 'players'));
             myId = newRef.key;
             localStorage.setItem('quiz_pid', myId);
             await set(newRef, { name, team, avatar: selectedAvatar, score: 0, totalTime: 0 });
             
-            // ACTION CRITIQUE : On force l'écouteur à s'activer tout de suite après l'inscription !
             startDatabaseListeners();
         };
 
         function startDatabaseListeners() {
             if (!myId) return;
+            if (unsubscribeDb) unsubscribeDb();
 
-            // Écouteur en direct sur l'état général et les réponses
-            onValue(ref(db), (snap) => {
+            unsubscribeDb = onValue(ref(db), (snap) => {
                 const data = snap.val() || {};
                 const myData = data.players ? data.players[myId] : null;
                 const state = data.game_state || { type: 'lobby' };
                 const ui = document.getElementById('game-ui');
 
-                // Si l'admin a réinitialisé la BDD ou supprimé le joueur
                 if (!myData) {
                     resetToLogin();
                     return;
                 }
 
-                // Affichage et personnalisation de l'interface
                 document.getElementById('screen-login').classList.add('hidden');
                 document.getElementById('screen-game').classList.remove('hidden');
                 document.getElementById('user-footer').classList.remove('hidden');
@@ -150,6 +166,7 @@
                 document.getElementById('foot-score').innerText = myData.score || 0;
 
                 clearInterval(timerInterval);
+                
                 if(state.type === 'voting') {
                     document.getElementById('player-timer').classList.remove('hidden');
                     const updateT = () => {
@@ -159,10 +176,10 @@
                     updateT(); timerInterval = setInterval(updateT, 1000);
 
                     const resp = (data.responses && data.responses[`q_${state.index}`]) || {};
-                    if(resp[myId]) {
+                    if(resp[myId] && resp[myId].choice) {
                         ui.innerHTML = `<div class="text-6xl mb-4 animate__animated animate__fadeIn">🌿</div><h2 class="text-xl font-bold">C'est envoyé !</h2><p class="text-stone-400 mt-2">Attendons les résultats...</p>`;
                     } else {
-                        ui.innerHTML = `<h2 class="text-xl font-bold mb-5 text-stone-700 leading-snug w-full">${questions[state.index].text}</h2><div id="b-area" class="space-y-3 w-full flex flex-col items-stretch"></div>`;
+                        ui.innerHTML = `<h2 class="text-xl font-bold mb-5 text-stone-700 leading-snug w-full text-center">${questions[state.index].text}</h2><div id="b-area" class="space-y-3 w-full flex flex-col items-stretch"></div>`;
                         questions[state.index].options.forEach(opt => {
                             const b = document.createElement('button');
                             b.className = "w-full bg-white p-4 rounded-2xl font-bold shadow-sm border border-stone-100/80 active:scale-[0.98] transition-all text-base text-stone-700";
@@ -178,37 +195,55 @@
                     document.getElementById('player-timer').classList.add('hidden');
                     const q = questions[state.index];
                     const resp = (data.responses && data.responses[`q_${state.index}`]) || {};
-                    const choice = resp[myId]?.choice;
-                    const isOk = q.answers.includes(choice);
                     
-                    if(lastQProcessed !== state.index) {
-                        lastQProcessed = state.index;
+                    // Si le joueur n'a pas répondu à cause du réseau, on crée une structure vide pour lui bloquer l'anti-triche
+                    const myResponse = resp[myId] || { choice: null, time: 30 };
+                    const choice = myResponse.choice;
+                    
+                    const isDebate = q.answers.length === 0;
+                    // Si pas de choix fait (problème réseau/retard), c'est forcément faux
+                    const isOk = choice !== null && (isDebate || q.answers.includes(choice));
+                    
+                    if(!myResponse.pointsProcessed) {
+                        set(ref(db, `responses/q_${state.index}/${myId}/pointsProcessed`), true);
                         if(isOk) {
                             confetti({ particleCount: 40, spread: 50, origin: { y: 0.8 } });
                             update(ref(db, `players/${myId}`), { 
-                                score: (myData.score || 0) + 1,
-                                totalTime: (myData.totalTime || 0) + (resp[myId].time || 30)
+                                score: (myData.score || 0) + (isDebate ? 0 : 1), 
+                                totalTime: (myData.totalTime || 0) + (myResponse.time || 30)
+                            });
+                        } else if(choice === null) {
+                            // On enregistre simplement qu'il n'a pas marqué de point sur son temps max pour garder la DB propre
+                            update(ref(db, `players/${myId}`), { 
+                                totalTime: (myData.totalTime || 0) + 30
                             });
                         }
                     }
                     
-                    let displayAns = q.answers.length > 0 ? q.answers.join(' ou ') : "Aucune ! 🤭";
+                    let displayAns = isDebate ? "Place au débat ! 🤭" : q.answers.join(' ou ');
                     ui.innerHTML = `
-                        <div class="text-7xl mb-3 animate__animated animate__bounceIn">${isOk ? '✨' : '❌'}</div>
-                        <h3 class="text-3xl font-bold mb-4 ${isOk ? 'text-[#86a373]' : 'text-red-400'}">${isOk ? 'Bien joué !' : 'Raté...'}</h3>
-                        <p class="text-stone-500 mb-2 text-xs uppercase tracking-wide">La réponse était :</p>
+                        <div class="text-7xl mb-3 animate__animated animate__bounceIn">${choice === null ? '⏳' : (isDebate ? '✨' : (isOk ? '✨' : '❌'))}</div>
+                        <h3 class="text-3xl font-bold mb-4 ${isOk ? 'text-[#86a373]' : 'text-red-400'}">
+                            ${choice === null ? 'Temps écoulé !' : (isDebate ? 'Débat Libre !' : (isOk ? 'Bien joué !' : 'Raté...'))}
+                        </h3>
+                        <p class="text-stone-500 mb-2 text-xs uppercase tracking-wide">${isDebate ? 'Pas de bonne réponse :' : 'La réponse était :'}</p>
                         <div class="bg-[#86a373] text-white text-2xl font-wedding py-5 px-6 rounded-3xl shadow-lg w-full">${displayAns}</div>`;
                 } else if(state.type === 'scores') {
+                    document.getElementById('player-timer').classList.add('hidden');
                     ui.innerHTML = `<div class="text-7xl mb-4 animate__animated animate__tada">🏆</div><h2 class="text-4xl font-wedding text-[#86a373] mb-2">Fin du Quiz</h2><p class="font-bold text-stone-600">Regardez l'écran géant !</p>`;
                 } else {
+                    document.getElementById('player-timer').classList.add('hidden');
                     ui.innerHTML = `<h2 class="text-4xl font-wedding text-[#86a373] mb-3">Emily & Romain</h2><p class="italic text-stone-400">Préparez-vous...</p>`;
                 }
             });
         }
 
-        // Si le joueur revient sur la page et a déjà un ID stocké
+        // RECONNEXION TOTALE DIRECTE (Même si le jeu est en cours)
         if(myId) {
-            startDatabaseListeners();
+            get(ref(db, `players/${myId}`)).then((s) => {
+                if(s.exists()) { startDatabaseListeners(); } 
+                else { resetToLogin(); }
+            }).catch(() => resetToLogin());
         }
     </script>
 </body>

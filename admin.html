@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8"><title>Admin - Quiz Mariage</title>
+    <meta charset="UTF-8">
+    <title>Admin - Quiz Mariage</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
 </head>
 <body class="bg-stone-100 text-[#4a3728] min-h-screen p-6 font-sans">
     <div id="auth" class="fixed inset-0 bg-stone-100 flex items-center justify-center z-50">
@@ -19,15 +21,28 @@
             <button onclick="resetTotal()" class="text-[10px] bg-white border px-3 py-1 rounded-full text-red-400 font-bold uppercase">Reset</button>
         </div>
 
-        <div class="bg-white p-10 rounded-[2.5rem] text-center shadow-xl border border-stone-200">
+        <div class="bg-white p-10 rounded-[2.5rem] text-center shadow-xl border border-stone-200 mb-6">
             <div id="status" class="min-h-[100px] flex flex-col justify-center text-xl italic text-stone-400 text-sm">Chargement...</div>
             <div id="actions" class="mt-8"></div>
+        </div>
+
+        <div id="players-panel" class="hidden bg-white p-6 rounded-[2rem] shadow-lg border border-stone-200 animate__animated animate__fadeIn">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 class="font-bold text-stone-700 flex items-center gap-2">
+                    👥 Invités connectés (<span id="total-count">0</span>)
+                </h3>
+                <div class="flex gap-3 text-xs font-bold">
+                    <span class="bg-[#f0f7ec] text-[#86a373] px-3 py-1 rounded-full">🌿 Team Emily : <span id="emily-count">0</span></span>
+                    <span class="bg-[#fcf4ec] text-[#d4a373] px-3 py-1 rounded-full">🌻 Team Romain : <span id="romain-count">0</span></span>
+                </div>
+            </div>
+            <div id="players-list" class="grid grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1 text-sm"></div>
         </div>
     </div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getDatabase, ref, set, onValue, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = { apiKey: "AIzaSyDCnBptAG5lZ8z8KKwGc5tMxyBZoafRI6k", authDomain: "quiz-mariage-romain-emily.firebaseapp.com", databaseURL: "https://quiz-mariage-romain-emily-default-rtdb.europe-west1.firebasedatabase.app", projectId: "quiz-mariage-romain-emily", storageBucket: "quiz-mariage-romain-emily.firebasestorage.app", messagingSenderId: "359646956657", appId: "1:359646956657:web:5c820dd5da73a23ad95fd0" };
         const app = initializeApp(firebaseConfig);
@@ -35,20 +50,77 @@
 
         const TOTAL_QUESTIONS = 15;
 
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
         window.checkPw = () => { if(document.getElementById('pw').value === "1234") document.getElementById('auth').remove(); };
-        window.resetTotal = () => { if(confirm("Supprimer tous les joueurs et scores ?")) set(ref(db, '/'), { game_state: { type: 'lobby', nextIndex: 0 } }); };
+        
+        // CORRECTION : Le Reset vide TOUT (y compris l'arbre des réponses précédentes)
+        window.resetTotal = () => { 
+            if(confirm("⚠️ Supprimer ABSOLUMENT TOUS les joueurs, scores et réponses stockés ?")) {
+                set(ref(db, '/'), { 
+                    game_state: { type: 'lobby', nextIndex: 0 },
+                    players: {},
+                    responses: {}
+                }); 
+            }
+        };
+        
+        window.kickPlayer = (id, name) => {
+            if(confirm(`Voulez-vous vraiment expulser "${name}" du quiz ?`)) {
+                remove(ref(db, `players/${id}`));
+            }
+        };
 
         onValue(ref(db), (snap) => {
             const data = snap.val() || {};
             const state = data.game_state || { type: 'lobby', nextIndex: 0 };
             const status = document.getElementById('status');
             const actions = document.getElementById('actions');
+            const playersPanel = document.getElementById('players-panel');
+            const playersList = document.getElementById('players-list');
+            
             actions.innerHTML = "";
+
+            const playersRaw = data.players || {};
+            const keys = Object.keys(playersRaw);
+            
+            let emilyCount = 0;
+            let romainCount = 0;
+            playersList.innerHTML = "";
+
+            keys.forEach(id => {
+                const p = playersRaw[id];
+                if (p.team === 'Emily') emilyCount++;
+                if (p.team === 'Romain') romainCount++;
+
+                const pDiv = document.createElement('div');
+                pDiv.className = `flex items-center justify-between p-2 rounded-xl border text-stone-700 ${p.team === 'Emily' ? 'bg-[#f0f7ec]/60 border-[#e1eedb]' : 'bg-[#fcf4ec]/60 border-[#f5e6d3]'}`;
+                pDiv.innerHTML = `
+                    <div class="flex items-center gap-2 truncate">
+                        <span class="text-base">${p.avatar || '🥂'}</span> 
+                        <span class="font-bold truncate">${escapeHtml(p.name)}</span>
+                    </div>
+                    <button onclick="kickPlayer('${id}', '${escapeHtml(p.name)}')" class="text-red-400 hover:text-red-600 font-bold px-1.5 py-0.5 rounded bg-white border text-xs shadow-sm ml-2">✕</button>
+                `;
+                playersList.appendChild(pDiv);
+            });
+
+            document.getElementById('total-count').innerText = keys.length;
+            document.getElementById('emily-count').innerText = emilyCount;
+            document.getElementById('romain-count').innerText = romainCount;
+
+            if(state.type === 'lobby' && keys.length > 0) {
+                playersPanel.classList.remove('hidden');
+            } else {
+                playersPanel.classList.add('hidden');
+            }
 
             if(state.type === 'lobby') {
                 status.innerText = "Prêt pour la Question " + (state.nextIndex + 1) + " / " + TOTAL_QUESTIONS;
                 const b = document.createElement('button');
-                b.className = "w-full bg-[#86a373] text-white p-6 rounded-2xl font-bold text-lg";
+                b.className = "w-full bg-[#86a373] text-white p-6 rounded-2xl font-bold text-lg shadow-md hover:brightness-105 transition-all";
                 b.innerText = "LANCER LA QUESTION";
                 b.onclick = () => set(ref(db, 'game_state'), { type: 'voting', index: state.nextIndex, nextIndex: state.nextIndex, startTime: Date.now() });
                 actions.appendChild(b);
@@ -56,14 +128,14 @@
                 const votes = Object.keys(data.responses?.[`q_${state.index}`] || {}).length;
                 status.innerHTML = `<div class="text-7xl font-bold text-[#e9c46a]">${votes}</div><div class="text-xs uppercase mt-2">Votes Reçus (Q${state.index + 1})</div>`;
                 const b = document.createElement('button');
-                b.className = "w-full bg-red-400 text-white p-6 rounded-2xl font-bold mt-4";
+                b.className = "w-full bg-red-400 text-white p-6 rounded-2xl font-bold mt-4 shadow-md hover:brightness-105 transition-all";
                 b.innerText = "RÉVÉLER RÉPONSE";
                 b.onclick = () => set(ref(db, 'game_state/type'), 'reveal');
                 actions.appendChild(b);
             } else if(state.type === 'reveal') {
                 status.innerText = "Réponse affichée !";
                 const b = document.createElement('button');
-                b.className = "w-full bg-[#4a3728] text-white p-6 rounded-2xl font-bold mt-4";
+                b.className = "w-full bg-[#4a3728] text-white p-6 rounded-2xl font-bold mt-4 shadow-md hover:brightness-105 transition-all";
                 
                 const isLast = (state.nextIndex + 1 >= TOTAL_QUESTIONS);
                 b.innerText = isLast ? "AFFICHER PODIUM FINAL 🏆" : "PROCHAINE QUESTION";
@@ -75,8 +147,8 @@
             } else {
                 status.innerText = "Podium final affiché 🎉";
                 const b = document.createElement('button');
-                b.className = "w-full bg-stone-200 p-4 rounded-xl mt-4";
-                b.innerText = "Reset total pour nouveau tour";
+                b.className = "w-full bg-stone-200 p-4 rounded-xl mt-4 font-bold text-stone-600 hover:bg-stone-300 transition-all";
+                b.innerText = "Reset pour un nouveau tour";
                 b.onclick = () => resetTotal();
                 actions.appendChild(b);
             }
